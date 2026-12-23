@@ -1,0 +1,616 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'uehara.h.y.s.k@gmail.com' ||
+        request.auth.token.email == 'bluestella2109@gmail.com' ||
+        request.auth.token.email == 'kisa.kei222@gmail.com'
+      );
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'nickname',
+          'totalStudySeconds',
+          'todayStudySeconds',
+          'wordsLearned',
+          'streakDays',
+          'quizBestScore',
+          'status',
+          'badge',
+          'lastStudyDate',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid',
+          'nickname',
+          'totalStudySeconds',
+          'todayStudySeconds',
+          'wordsLearned',
+          'streakDays',
+          'quizBestScore',
+          'status',
+          'badge',
+          'lastStudyDate',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerUid)
+        && data.nickname is string && data.nickname.size() >= 1 && data.nickname.size() <= 20
+        && data.totalStudySeconds is int && data.totalStudySeconds >= 0 && data.totalStudySeconds <= 100000000
+        && data.todayStudySeconds is int && data.todayStudySeconds >= 0 && data.todayStudySeconds <= 864000
+        && data.wordsLearned is int && data.wordsLearned >= 0 && data.wordsLearned <= 1000000
+        && data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 3650
+        && data.quizBestScore is int && data.quizBestScore >= 0 && data.quizBestScore <= 1000000
+        && data.status in ['studying', 'online', 'offline']
+        && data.badge is string && data.badge.size() <= 40
+        && data.lastStudyDate is string && data.lastStudyDate.size() == 10 && data.lastStudyDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['grantedBy', 'createdAt'])
+        && isValidId(data.grantedBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSystemConfig(data) {
+      return data.keys().hasAll(['notice', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['notice', 'updatedBy', 'updatedAt'])
+        && data.notice is string && data.notice.size() <= 200
+        && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHandwritingSheetConfig(data) {
+      return data.keys().hasAll([
+          'spreadsheetId',
+          'spreadsheetTitle',
+          'isPublicReadable',
+          'sampleCount',
+          'prototypeCount',
+          'strokeExemplarCount',
+          'syncRevision',
+          'lastSyncedAt',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'spreadsheetId',
+          'spreadsheetTitle',
+          'isPublicReadable',
+          'sampleCount',
+          'prototypeCount',
+          'strokeExemplarCount',
+          'syncRevision',
+          'lastSyncedAt',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && data.spreadsheetId is string
+        && data.spreadsheetId.size() >= 10
+        && data.spreadsheetId.size() <= 128
+        && data.spreadsheetId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.spreadsheetTitle is string
+        && data.spreadsheetTitle.size() >= 1
+        && data.spreadsheetTitle.size() <= 120
+        && data.isPublicReadable is bool
+        && data.sampleCount is int && data.sampleCount >= 0 && data.sampleCount <= 1000000
+        && data.prototypeCount is int && data.prototypeCount >= 0 && data.prototypeCount <= 10000
+        && data.strokeExemplarCount is int && data.strokeExemplarCount >= 0 && data.strokeExemplarCount <= 10000
+        && data.syncRevision is int && data.syncRevision >= 0 && data.syncRevision <= 1000000000
+        && data.lastSyncedAt is int && data.lastSyncedAt >= 0 && data.lastSyncedAt <= 9999999999999
+        && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHandwritingModelMeta(data) {
+      return data.keys().hasAll([
+          'version',
+          'enabled',
+          'updatedAtMs',
+          'modelLastTrainedAt',
+          'totalSamplesTrained',
+          'sampleCount',
+          'prototypeCount',
+          'strokeExemplarCount',
+          'pointsPerStroke',
+          'charKeysCsv',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'version',
+          'enabled',
+          'updatedAtMs',
+          'modelLastTrainedAt',
+          'totalSamplesTrained',
+          'sampleCount',
+          'prototypeCount',
+          'strokeExemplarCount',
+          'pointsPerStroke',
+          'charKeysCsv',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && data.version is int && data.version >= 1 && data.version <= 1000
+        && data.enabled is bool
+        && data.updatedAtMs is int && data.updatedAtMs >= 0 && data.updatedAtMs <= 9999999999999
+        && data.modelLastTrainedAt is int && data.modelLastTrainedAt >= 0 && data.modelLastTrainedAt <= 9999999999999
+        && data.totalSamplesTrained is int && data.totalSamplesTrained >= 0 && data.totalSamplesTrained <= 1000000
+        && data.sampleCount is int && data.sampleCount >= 0 && data.sampleCount <= 1000000
+        && data.prototypeCount is int && data.prototypeCount >= 0 && data.prototypeCount <= 10000
+        && data.strokeExemplarCount is int && data.strokeExemplarCount >= 0 && data.strokeExemplarCount <= 10000
+        && data.pointsPerStroke is int && data.pointsPerStroke >= 1 && data.pointsPerStroke <= 256
+        && data.charKeysCsv is string && data.charKeysCsv.size() <= 1024 && data.charKeysCsv.matches('^[a-zA-Z0-9_,]*$')
+        && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHandwritingModelCharShard(data) {
+      return data.keys().hasAll([
+          'char',
+          'sampleCount',
+          'prototypeCount',
+          'strokeExemplarCount',
+          'prototypesJson',
+          'strokeModelsJson',
+          'strokeCountStatsJson',
+          'pointsPerStroke',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'char',
+          'sampleCount',
+          'prototypeCount',
+          'strokeExemplarCount',
+          'prototypesJson',
+          'strokeModelsJson',
+          'strokeCountStatsJson',
+          'pointsPerStroke',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && data.char is string && data.char.size() == 1 && data.char.matches('^[a-zA-Z]$')
+        && data.sampleCount is int && data.sampleCount >= 0 && data.sampleCount <= 100000
+        && data.prototypeCount is int && data.prototypeCount >= 0 && data.prototypeCount <= 64
+        && data.strokeExemplarCount is int && data.strokeExemplarCount >= 0 && data.strokeExemplarCount <= 64
+        && data.prototypesJson is string && data.prototypesJson.size() <= 200000
+        && data.strokeModelsJson is string && data.strokeModelsJson.size() <= 150000
+        && data.strokeCountStatsJson is string && data.strokeCountStatsJson.size() <= 2048
+        && data.pointsPerStroke is int && data.pointsPerStroke >= 1 && data.pointsPerStroke <= 256
+        && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHandwritingSampleDoc(data) {
+      return data.keys().hasAll([
+          'ownerUid',
+          'label',
+          'source',
+          'createdAtMs',
+          'aspectRatio',
+          'holes',
+          'strokeCount',
+          'hasUpperDot',
+          'hasCrossbar',
+          'aspectVec',
+          'stretchVec',
+          'hogVec',
+          'orderedStrokesJson',
+          'pointsPerStroke',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid',
+          'label',
+          'source',
+          'createdAtMs',
+          'aspectRatio',
+          'holes',
+          'strokeCount',
+          'hasUpperDot',
+          'hasCrossbar',
+          'aspectVec',
+          'stretchVec',
+          'hogVec',
+          'orderedStrokesJson',
+          'pointsPerStroke',
+          'createdAt'
+        ])
+        && isValidId(data.ownerUid)
+        && data.label is string && data.label.size() == 1 && data.label.matches('^[a-zA-Z]$')
+        && data.source in ['manual', 'synthetic', 'csv_import', 'json_import']
+        && data.createdAtMs is int && data.createdAtMs >= 0 && data.createdAtMs <= 9999999999999
+        && data.aspectRatio is number && data.aspectRatio >= 0 && data.aspectRatio <= 100
+        && data.holes is int && data.holes >= 0 && data.holes <= 50
+        && data.strokeCount is int && data.strokeCount >= 0 && data.strokeCount <= 50
+        && data.hasUpperDot is bool
+        && data.hasCrossbar is bool
+        && data.aspectVec is string && data.aspectVec.size() <= 6000
+        && data.stretchVec is string && data.stretchVec.size() <= 6000
+        && data.hogVec is string && data.hogVec.size() <= 2000
+        && data.orderedStrokesJson is string && data.orderedStrokesJson.size() <= 40000
+        && data.pointsPerStroke is int && data.pointsPerStroke >= 0 && data.pointsPerStroke <= 256
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPublishedWordTip(data) {
+      return data.keys().hasAll([
+          'word',
+          'meaning',
+          'tip',
+          'exampleEn',
+          'exampleJp',
+          'category',
+          'pinned',
+          'publishedAtMs',
+          'updatedAtMs',
+          'authorUid',
+          'authorName',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'word',
+          'meaning',
+          'tip',
+          'exampleEn',
+          'exampleJp',
+          'category',
+          'pinned',
+          'publishedAtMs',
+          'updatedAtMs',
+          'authorUid',
+          'authorName',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.word is string && data.word.size() >= 1 && data.word.size() <= 120
+        && data.meaning is string && data.meaning.size() >= 1 && data.meaning.size() <= 240
+        && data.tip is string && data.tip.size() >= 1 && data.tip.size() <= 1200
+        && data.exampleEn is string && data.exampleEn.size() <= 400
+        && data.exampleJp is string && data.exampleJp.size() <= 400
+        && data.category in ['word', 'idiom', 'syntax', 'grammar', 'other']
+        && data.pinned is bool
+        && data.publishedAtMs is int && data.publishedAtMs >= 0 && data.publishedAtMs <= 9999999999999
+        && data.updatedAtMs is int && data.updatedAtMs >= 0 && data.updatedAtMs <= 9999999999999
+        && isValidId(data.authorUid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /leaderboard/{entryId} {
+      allow get: if isValidId(entryId)
+        && existing().nickname is string
+        && existing().totalStudySeconds is int;
+
+      allow list: if existing().nickname is string
+        && existing().totalStudySeconds is int
+        && existing().totalStudySeconds >= 0;
+
+      allow create: if isVerifiedUser()
+        && isValidId(entryId)
+        && entryId == request.auth.uid
+        && isValidLeaderboardEntry(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(entryId)
+        && isValidLeaderboardEntry(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            entryId == request.auth.uid
+            && existing().ownerUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'nickname',
+              'totalStudySeconds',
+              'todayStudySeconds',
+              'wordsLearned',
+              'streakDays',
+              'quizBestScore',
+              'status',
+              'badge',
+              'lastStudyDate',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(entryId)
+        && (
+          isAdmin()
+          || (entryId == request.auth.uid && existing().ownerUid == request.auth.uid)
+        );
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isVerifiedUser()
+        && isValidId(adminUid)
+        && (request.auth.uid == adminUid || isAdmin());
+
+      allow list: if isAdmin() && existing().grantedBy is string;
+
+      allow create: if isBootstrappedAdmin()
+        && isValidId(adminUid)
+        && isValidAdminRecord(incoming())
+        && incoming().grantedBy == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isBootstrappedAdmin() && isValidId(adminUid);
+    }
+
+    match /systemConfig/{configId} {
+      allow get: if isValidId(configId)
+        && configId == 'global'
+        && (resource == null || existing().notice is string);
+
+      allow list: if false;
+
+      allow create: if isAdmin()
+        && isValidId(configId)
+        && configId == 'global'
+        && isValidSystemConfig(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(configId)
+        && configId == 'global'
+        && isValidSystemConfig(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'notice',
+          'updatedBy',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(configId);
+    }
+
+    match /handwritingConfig/{configId} {
+      allow get: if isValidId(configId)
+        && configId == 'active'
+        && (resource == null || existing().spreadsheetId is string);
+
+      allow list: if false;
+
+      allow create: if isAdmin()
+        && isValidId(configId)
+        && configId == 'active'
+        && isValidHandwritingSheetConfig(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(configId)
+        && configId == 'active'
+        && isValidHandwritingSheetConfig(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'spreadsheetId',
+          'spreadsheetTitle',
+          'isPublicReadable',
+          'sampleCount',
+          'prototypeCount',
+          'strokeExemplarCount',
+          'syncRevision',
+          'lastSyncedAt',
+          'updatedBy',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(configId) && configId == 'active';
+    }
+
+    match /handwritingModel/{docId} {
+      allow get: if isVerifiedUser()
+        && isValidId(docId)
+        && docId == 'meta'
+        && (resource == null || existing().version is int);
+
+      allow list: if false;
+
+      allow create: if isAdmin()
+        && isValidId(docId)
+        && docId == 'meta'
+        && isValidHandwritingModelMeta(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(docId)
+        && docId == 'meta'
+        && isValidHandwritingModelMeta(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'version',
+          'enabled',
+          'updatedAtMs',
+          'modelLastTrainedAt',
+          'totalSamplesTrained',
+          'sampleCount',
+          'prototypeCount',
+          'strokeExemplarCount',
+          'pointsPerStroke',
+          'charKeysCsv',
+          'updatedBy',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(docId) && docId == 'meta';
+    }
+
+    match /handwritingModelChars/{charKey} {
+      allow get: if isVerifiedUser()
+        && isValidId(charKey)
+        && charKey.matches('^(lower_[a-z]|upper_[A-Z])$')
+        && (resource == null || existing().char is string);
+
+      allow list: if isVerifiedUser()
+        && existing().char is string;
+
+      allow create: if isAdmin()
+        && isValidId(charKey)
+        && charKey.matches('^(lower_[a-z]|upper_[A-Z])$')
+        && isValidHandwritingModelCharShard(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(charKey)
+        && charKey.matches('^(lower_[a-z]|upper_[A-Z])$')
+        && isValidHandwritingModelCharShard(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'char',
+          'sampleCount',
+          'prototypeCount',
+          'strokeExemplarCount',
+          'prototypesJson',
+          'strokeModelsJson',
+          'strokeCountStatsJson',
+          'pointsPerStroke',
+          'updatedBy',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin()
+        && isValidId(charKey)
+        && charKey.matches('^(lower_[a-z]|upper_[A-Z])$');
+    }
+
+    match /handwritingSamples/{sampleId} {
+      allow get: if isVerifiedUser()
+        && isValidId(sampleId)
+        && (isAdmin() || existing().ownerUid == request.auth.uid);
+
+      allow list: if isVerifiedUser()
+        && (isAdmin() || existing().ownerUid == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(sampleId)
+        && isValidHandwritingSampleDoc(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(sampleId)
+        && isValidHandwritingSampleDoc(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && (isAdmin() || existing().ownerUid == request.auth.uid)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'label',
+          'source',
+          'aspectRatio',
+          'holes',
+          'strokeCount',
+          'hasUpperDot',
+          'hasCrossbar',
+          'aspectVec',
+          'stretchVec',
+          'hogVec',
+          'orderedStrokesJson',
+          'pointsPerStroke'
+        ]);
+
+      allow delete: if isVerifiedUser()
+        && isValidId(sampleId)
+        && (isAdmin() || existing().ownerUid == request.auth.uid);
+    }
+
+    match /publishedWordTips/{tipId} {
+      allow get: if isVerifiedUser()
+        && isValidId(tipId)
+        && (resource == null || existing().word is string);
+
+      allow list: if isVerifiedUser()
+        && existing().word is string;
+
+      allow create: if isAdmin()
+        && isValidId(tipId)
+        && isValidPublishedWordTip(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(tipId)
+        && isValidPublishedWordTip(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'word',
+          'meaning',
+          'tip',
+          'exampleEn',
+          'exampleJp',
+          'category',
+          'pinned',
+          'updatedAtMs',
+          'authorName',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(tipId);
+    }
+  }
+}

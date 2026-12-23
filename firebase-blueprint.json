@@ -1,0 +1,555 @@
+{
+  "entities": {
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII study ranking entry synchronized across learners in real time.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who owns this ranking entry.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nickname": {
+          "type": "string",
+          "description": "Public display nickname shown on the leaderboard.",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "totalStudySeconds": {
+          "type": "integer",
+          "description": "Cumulative study duration in seconds."
+        },
+        "todayStudySeconds": {
+          "type": "integer",
+          "description": "Study duration in seconds recorded for the current day."
+        },
+        "wordsLearned": {
+          "type": "integer",
+          "description": "Total vocabulary words practiced or mastered."
+        },
+        "streakDays": {
+          "type": "integer",
+          "description": "Consecutive study days count."
+        },
+        "quizBestScore": {
+          "type": "integer",
+          "description": "Highest quiz mode score achieved."
+        },
+        "status": {
+          "type": "string",
+          "description": "Current learner presence status.",
+          "enum": ["studying", "online", "offline"]
+        },
+        "badge": {
+          "type": "string",
+          "description": "Short achievement label displayed alongside nickname.",
+          "maxLength": 40
+        },
+        "lastStudyDate": {
+          "type": "string",
+          "description": "Local YYYY-MM-DD date of the latest study update.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the entry was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest sync."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "nickname",
+        "totalStudySeconds",
+        "todayStudySeconds",
+        "wordsLearned",
+        "streakDays",
+        "quizBestScore",
+        "status",
+        "badge",
+        "lastStudyDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized administrator marker document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "grantedBy": {
+          "type": "string",
+          "description": "UID of the administrator who granted this role.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["grantedBy", "createdAt"]
+    },
+    "SystemConfig": {
+      "title": "SystemConfig",
+      "description": "Global application announcement banner managed by administrators.",
+      "type": "object",
+      "properties": {
+        "notice": {
+          "type": "string",
+          "description": "Announcement banner text shown to all users.",
+          "maxLength": 200
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "UID of the administrator who updated the banner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when config was updated."
+        }
+      },
+      "required": ["notice", "updatedBy", "updatedAt"]
+    },
+    "HandwritingSheetConfig": {
+      "title": "HandwritingSheetConfig",
+      "description": "Shared Google Spreadsheet pointer for real-time handwriting dataset distribution across learner devices (separate from Leap words).",
+      "type": "object",
+      "properties": {
+        "spreadsheetId": {
+          "type": "string",
+          "description": "Google Spreadsheet ID hosting the handwriting alphabet training data and compiled model.",
+          "minLength": 10,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "spreadsheetTitle": {
+          "type": "string",
+          "description": "Display title of the dedicated handwriting Google Spreadsheet.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "isPublicReadable": {
+          "type": "boolean",
+          "description": "Whether the spreadsheet is shared as anyone-with-link reader for learner devices."
+        },
+        "sampleCount": {
+          "type": "integer",
+          "description": "Total handwriting samples written to the spreadsheet."
+        },
+        "prototypeCount": {
+          "type": "integer",
+          "description": "Total compiled shape prototypes stored in the ModelPrototypes tab."
+        },
+        "strokeExemplarCount": {
+          "type": "integer",
+          "description": "Total stroke-order exemplars stored in the ModelStrokes tab."
+        },
+        "syncRevision": {
+          "type": "integer",
+          "description": "Monotonically increasing revision number bumped on each sheet write."
+        },
+        "lastSyncedAt": {
+          "type": "integer",
+          "description": "Unix epoch ms timestamp matching Meta.updatedAt in the spreadsheet."
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Firebase Auth UID of the administrator who updated the spreadsheet configuration.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when this config document was written."
+        }
+      },
+      "required": [
+        "spreadsheetId",
+        "spreadsheetTitle",
+        "isPublicReadable",
+        "sampleCount",
+        "prototypeCount",
+        "strokeExemplarCount",
+        "syncRevision",
+        "lastSyncedAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "HandwritingModelMeta": {
+      "title": "HandwritingModelMeta",
+      "description": "Compact metadata pointer for the published handwriting recognition model in Firestore so learner devices only do 1 read on startup.",
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "description": "Model schema version number."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether the custom trained handwriting model is active."
+        },
+        "updatedAtMs": {
+          "type": "integer",
+          "description": "Client-assigned Unix epoch ms timestamp for cheap freshness comparisons."
+        },
+        "modelLastTrainedAt": {
+          "type": "integer",
+          "description": "Unix epoch ms timestamp when the model was last compiled."
+        },
+        "totalSamplesTrained": {
+          "type": "integer",
+          "description": "Number of training samples used to compile the model."
+        },
+        "sampleCount": {
+          "type": "integer",
+          "description": "Total handwriting samples associated with this publication."
+        },
+        "prototypeCount": {
+          "type": "integer",
+          "description": "Total shape prototypes across all character shards."
+        },
+        "strokeExemplarCount": {
+          "type": "integer",
+          "description": "Total ordered stroke exemplars across all character shards."
+        },
+        "pointsPerStroke": {
+          "type": "integer",
+          "description": "Stroke resampling resolution (32 points per stroke)."
+        },
+        "charKeysCsv": {
+          "type": "string",
+          "description": "Comma-separated list of published character shard document IDs.",
+          "maxLength": 1024,
+          "pattern": "^[a-zA-Z0-9_,]*$"
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Firebase Auth UID of the administrator who published this model.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when metadata was updated."
+        }
+      },
+      "required": [
+        "version",
+        "enabled",
+        "updatedAtMs",
+        "modelLastTrainedAt",
+        "totalSamplesTrained",
+        "sampleCount",
+        "prototypeCount",
+        "strokeExemplarCount",
+        "pointsPerStroke",
+        "charKeysCsv",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "HandwritingModelCharShard": {
+      "title": "HandwritingModelCharShard",
+      "description": "Per-character compiled handwriting shape prototypes, 32-point stroke models, and stroke count statistics.",
+      "type": "object",
+      "properties": {
+        "char": {
+          "type": "string",
+          "description": "Single ASCII letter (a-z or A-Z).",
+          "minLength": 1,
+          "maxLength": 1,
+          "pattern": "^[a-zA-Z]$"
+        },
+        "sampleCount": {
+          "type": "integer",
+          "description": "Sample count for this character."
+        },
+        "prototypeCount": {
+          "type": "integer",
+          "description": "Number of shape prototypes stored in this shard."
+        },
+        "strokeExemplarCount": {
+          "type": "integer",
+          "description": "Number of stroke exemplars stored in this shard."
+        },
+        "prototypesJson": {
+          "type": "string",
+          "description": "Compact JSON array of compiled shape prototypes for this character.",
+          "maxLength": 200000
+        },
+        "strokeModelsJson": {
+          "type": "string",
+          "description": "Compact JSON array of 32-point ordered stroke exemplars for this character.",
+          "maxLength": 150000
+        },
+        "strokeCountStatsJson": {
+          "type": "string",
+          "description": "JSON object mapping stroke count to observed frequency.",
+          "maxLength": 2048
+        },
+        "pointsPerStroke": {
+          "type": "integer",
+          "description": "Stroke resampling resolution used in this shard."
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Firebase Auth UID of the administrator who updated this shard.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when this shard was written."
+        }
+      },
+      "required": [
+        "char",
+        "sampleCount",
+        "prototypeCount",
+        "strokeExemplarCount",
+        "prototypesJson",
+        "strokeModelsJson",
+        "strokeCountStatsJson",
+        "pointsPerStroke",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "HandwritingSampleDoc": {
+      "title": "HandwritingSampleDoc",
+      "description": "Individual collected handwriting training sample with compact encoded feature vectors and 32-point ordered strokes.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the learner or administrator who submitted this sample.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "description": "Single target ASCII letter (a-z or A-Z).",
+          "minLength": 1,
+          "maxLength": 1,
+          "pattern": "^[a-zA-Z]$"
+        },
+        "source": {
+          "type": "string",
+          "description": "Origin of the sample.",
+          "enum": ["manual", "synthetic", "csv_import", "json_import"]
+        },
+        "createdAtMs": {
+          "type": "integer",
+          "description": "Client Unix epoch ms timestamp when the sample was recorded."
+        },
+        "aspectRatio": {
+          "type": "number",
+          "description": "Width-to-height ratio of the character bounding box."
+        },
+        "holes": {
+          "type": "integer",
+          "description": "Number of enclosed loops detected."
+        },
+        "strokeCount": {
+          "type": "integer",
+          "description": "Number of ink strokes written."
+        },
+        "hasUpperDot": {
+          "type": "boolean",
+          "description": "Whether an upper dot (e.g. i, j) was detected."
+        },
+        "hasCrossbar": {
+          "type": "boolean",
+          "description": "Whether a horizontal crossbar (e.g. t, f) was detected."
+        },
+        "aspectVec": {
+          "type": "string",
+          "description": "Comma-separated rounded aspect-preserving 20x20 grid values.",
+          "maxLength": 6000
+        },
+        "stretchVec": {
+          "type": "string",
+          "description": "Comma-separated rounded stretched 20x20 grid values.",
+          "maxLength": 6000
+        },
+        "hogVec": {
+          "type": "string",
+          "description": "Comma-separated rounded 64-dim HOG vector values.",
+          "maxLength": 2000
+        },
+        "orderedStrokesJson": {
+          "type": "string",
+          "description": "Compact JSON array of ordered strokes with up to 32 points per stroke.",
+          "maxLength": 40000
+        },
+        "pointsPerStroke": {
+          "type": "integer",
+          "description": "Detected points per stroke in orderedStrokesJson (0 if bitmap-only)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the sample was stored in Firestore."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "label",
+        "source",
+        "createdAtMs",
+        "aspectRatio",
+        "holes",
+        "strokeCount",
+        "hasUpperDot",
+        "hasCrossbar",
+        "aspectVec",
+        "stretchVec",
+        "hogVec",
+        "orderedStrokesJson",
+        "pointsPerStroke",
+        "createdAt"
+      ]
+    },
+    "PublishedWordTip": {
+      "title": "PublishedWordTip",
+      "description": "Administrator-published English word cards with memorization tips (覚え方) visible to all verified learners in real time.",
+      "type": "object",
+      "properties": {
+        "word": {
+          "type": "string",
+          "description": "English word, idiom, or syntax expression.",
+          "maxLength": 120
+        },
+        "meaning": {
+          "type": "string",
+          "description": "Japanese meaning.",
+          "maxLength": 240
+        },
+        "tip": {
+          "type": "string",
+          "description": "Memorization tip, etymology, nuance, or study advice.",
+          "maxLength": 1200
+        },
+        "exampleEn": {
+          "type": "string",
+          "description": "Optional English example sentence.",
+          "maxLength": 400
+        },
+        "exampleJp": {
+          "type": "string",
+          "description": "Optional Japanese translation of the example sentence.",
+          "maxLength": 400
+        },
+        "category": {
+          "type": "string",
+          "enum": ["word", "idiom", "syntax", "grammar", "other"],
+          "description": "Content category."
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Whether the tip is pinned to the top for learners."
+        },
+        "publishedAtMs": {
+          "type": "integer",
+          "description": "Client epoch ms used for ordering newest first."
+        },
+        "updatedAtMs": {
+          "type": "integer",
+          "description": "Client epoch ms of last edit."
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "UID of the administrator who created the tip."
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Display label of the administrator.",
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated."
+        }
+      },
+      "required": [
+        "word",
+        "meaning",
+        "tip",
+        "exampleEn",
+        "exampleJp",
+        "category",
+        "pinned",
+        "publishedAtMs",
+        "updatedAtMs",
+        "authorUid",
+        "authorName",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/leaderboard/{entryId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Real-time shared leaderboard entries keyed by owner UID."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Administrator privilege registry."
+    },
+    "/systemConfig/{configId}": {
+      "schema": { "$ref": "#/entities/SystemConfig" },
+      "description": "Global admin announcement settings."
+    },
+    "/handwritingConfig/{configId}": {
+      "schema": { "$ref": "#/entities/HandwritingSheetConfig" },
+      "description": "Dedicated Google Spreadsheet pointer used by learner devices to fetch aggregated handwriting data in real time."
+    },
+    "/handwritingModel/{docId}": {
+      "schema": { "$ref": "#/entities/HandwritingModelMeta" },
+      "description": "Single metadata document ('meta') tracking the active published handwriting model version and shard keys."
+    },
+    "/handwritingModelChars/{charKey}": {
+      "schema": { "$ref": "#/entities/HandwritingModelCharShard" },
+      "description": "Per-character sharded compiled handwriting prototypes and 32-point stroke models."
+    },
+    "/handwritingSamples/{sampleId}": {
+      "schema": { "$ref": "#/entities/HandwritingSampleDoc" },
+      "description": "Collected handwriting training samples scoped by ownerUid for submission and readable/manageable by administrators."
+    },
+    "/publishedWordTips/{tipId}": {
+      "schema": { "$ref": "#/entities/PublishedWordTip" },
+      "description": "Admin-published English word and memorization tips readable by all verified learners."
+    }
+  }
+}
